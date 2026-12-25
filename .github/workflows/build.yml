@@ -1,0 +1,77 @@
+name: Fire Launcher APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Construir APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Buscar archivo ZIP
+        run: |
+          echo "Buscando ZIP..."
+          find . -maxdepth 2 -type f -iname "*.zip"
+
+      - name: Extraer ZIP
+        run: |
+          ZIP=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP" ]; then
+            echo "ERROR: No se encontró ningún ZIP."
+            exit 1
+          fi
+
+          echo "ZIP encontrado: $ZIP"
+          mkdir proyecto
+          unzip -o "$ZIP" -d proyecto
+
+      - name: Buscar proyecto Android
+        run: |
+          echo "Buscando proyecto..."
+          find proyecto -name "settings.gradle" -o -name "settings.gradle.kts"
+          find proyecto -name "build.gradle" -o -name "build.gradle.kts"
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Instalar Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Preparar Gradle Wrapper
+        run: |
+          PROJECT=$(find proyecto -name "settings.gradle" -o -name "settings.gradle.kts" | head -n 1)
+          DIR=$(dirname "$PROJECT")
+
+          echo "Proyecto encontrado en: $DIR"
+
+          cd "$DIR"
+
+          if [ ! -f "gradlew" ]; then
+            gradle wrapper
+          fi
+
+          chmod +x gradlew
+
+      - name: Construir APK
+        run: |
+          PROJECT=$(find proyecto -name "settings.gradle" -o -name "settings.gradle.kts" | head -n 1)
+          DIR=$(dirname "$PROJECT")
+
+          cd "$DIR"
+          ./gradlew assembleDebug
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fire-Launcher-APK
+          path: |
+            proyecto/**/build/outputs/apk/**/*.apk
+            proyecto/**/build/outputs/apk/*.apk
